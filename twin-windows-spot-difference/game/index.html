@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twin Windows — Spot the Difference</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: Georgia, 'Times New Roman', serif;
+    background:
+      radial-gradient(1100px 520px at 50% -120px, #4a4470 0%, transparent 60%),
+      linear-gradient(180deg, #262242 0%, #1b1830 100%);
+    color: #f4ecd9;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 14px 16px 18px;
+  }
+  header {
+    width: min(1160px, 100%);
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    flex-wrap: wrap;
+    padding: 4px 6px 12px;
+  }
+  .brand { min-width: 240px; }
+  .brand h1 {
+    font-size: 30px;
+    letter-spacing: 0.5px;
+    color: #ffd98a;
+    text-shadow: 0 2px 0 rgba(0,0,0,0.35);
+  }
+  .brand p { font-size: 14.5px; color: #cfc6e8; font-style: italic; margin-top: 2px; }
+  #level-name { font-size: 19px; color: #fff6e0; }
+  #level-sub { font-size: 13.5px; color: #b9b0d8; font-style: italic; }
+  .hud-spacer { flex: 1; }
+  .counter-box {
+    text-align: center;
+    background: rgba(255, 246, 224, 0.08);
+    border: 2px solid rgba(245, 185, 33, 0.65);
+    border-radius: 14px;
+    padding: 4px 20px 7px;
+    min-width: 132px;
+  }
+  #counter {
+    font-size: 44px;
+    font-weight: bold;
+    line-height: 1;
+    color: #f5b921;
+  }
+  #counter.urgent { color: #ff7a6b; }
+  #counter-label { font-size: 12.5px; letter-spacing: 1.2px; text-transform: uppercase; color: #e8dfc8; }
+  .stat { text-align: center; min-width: 86px; }
+  .stat .value { font-size: 27px; font-weight: bold; color: #fff6e0; line-height: 1.05; }
+  .stat .label { font-size: 11.5px; letter-spacing: 1.4px; text-transform: uppercase; color: #b9b0d8; }
+  #combo { color: #7fd08a; font-size: 15px; font-style: italic; min-height: 19px; }
+  .time-wrap { width: min(1160px, 100%); padding: 0 6px 10px; }
+  .time-track {
+    height: 12px;
+    border-radius: 7px;
+    background: rgba(255,255,255,0.13);
+    overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.18);
+  }
+  #time-bar {
+    height: 100%;
+    width: 100%;
+    border-radius: 7px;
+    background: linear-gradient(90deg, #3f9e4d, #a8c256);
+    transition: width 0.25s linear;
+  }
+  #time-bar.low { background: linear-gradient(90deg, #d93031, #f2994a); }
+  .stage-wrap { position: relative; width: min(1160px, 100%); }
+  canvas#stage {
+    width: 100%;
+    height: auto;
+    display: block;
+    border-radius: 16px;
+    box-shadow: 0 18px 44px rgba(0,0,0,0.5), 0 0 0 6px #3a3358, 0 0 0 8px rgba(245,185,33,0.35);
+    cursor: crosshair;
+    background: #2c2748;
+  }
+  #toast {
+    position: absolute;
+    left: 50%;
+    bottom: 16px;
+    transform: translate(-50%, 8px);
+    background: rgba(27, 24, 48, 0.92);
+    color: #ffd98a;
+    border: 1.5px solid rgba(245,185,33,0.7);
+    border-radius: 999px;
+    padding: 7px 20px;
+    font-size: 16px;
+    font-style: italic;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s, transform 0.25s;
+    white-space: nowrap;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  footer {
+    width: min(1160px, 100%);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 6px 0;
+    flex-wrap: wrap;
+  }
+  button {
+    font-family: inherit;
+    font-size: 15.5px;
+    color: #f4ecd9;
+    background: rgba(255,246,224,0.09);
+    border: 1.5px solid rgba(255,246,224,0.35);
+    border-radius: 999px;
+    padding: 8px 18px;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+  }
+  button:hover:not(:disabled) { background: rgba(255,246,224,0.2); }
+  button:active:not(:disabled) { transform: scale(0.97); }
+  button:disabled { opacity: 0.45; cursor: default; }
+  button.primary {
+    background: linear-gradient(180deg, #f5b921, #e08a1e);
+    border-color: #ffd98a;
+    color: #3a2a10;
+    font-weight: bold;
+  }
+  #levels { display: flex; gap: 7px; margin-left: auto; }
+  .level-dot { padding: 7px 13px; font-size: 14px; }
+  .level-dot.current {
+    background: rgba(245,185,33,0.28);
+    border-color: #f5b921;
+    color: #ffd98a;
+  }
+  #overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(18, 15, 34, 0.72);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+    padding: 20px;
+  }
+  #overlay.open { display: flex; }
+  #overlay-card {
+    background: linear-gradient(180deg, #fdf6e0, #f7ead0);
+    color: #3a3358;
+    border-radius: 20px;
+    border: 3px solid #f5b921;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+    max-width: 520px;
+    width: 100%;
+    padding: 30px 36px;
+    text-align: center;
+  }
+  #overlay-card h1 { font-size: 42px; color: #7a4a1e; margin-bottom: 6px; }
+  #overlay-card h2 { font-size: 32px; color: #7a4a1e; margin-bottom: 10px; }
+  #overlay-card p { font-size: 16.5px; line-height: 1.5; margin: 10px 0; }
+  #overlay-card .tagline { font-style: italic; color: #6b5a8a; font-size: 18px; }
+  #overlay-card .keys { font-size: 14px; color: #6b5a8a; }
+  #overlay-card ul { text-align: left; margin: 12px 8px; line-height: 1.65; font-size: 15.5px; }
+  #overlay-card .stars { font-size: 46px; color: #f5b921; letter-spacing: 6px; line-height: 1.1; }
+  #overlay-card .stars .dim { color: #ddd2b8; }
+  #overlay-card .big-score { font-size: 30px; font-weight: bold; color: #3a3358; }
+  #overlay-card .row { display: flex; gap: 12px; justify-content: center; margin-top: 16px; flex-wrap: wrap; }
+  #overlay-card button {
+    color: #3a3358;
+    background: #fffdf4;
+    border-color: #c9b8a3;
+    font-size: 16.5px;
+    padding: 10px 24px;
+    margin-top: 12px;
+  }
+  #overlay-card button.primary {
+    background: linear-gradient(180deg, #f5b921, #e08a1e);
+    border-color: #c97f16;
+    color: #3a2a10;
+  }
+  #overlay-card details { margin-top: 12px; font-size: 15px; }
+  #overlay-card summary { cursor: pointer; color: #7a4a1e; font-weight: bold; }
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>🪟 Twin Windows</h1>
+      <p id="level-name">Spot the difference</p>
+      <p id="level-sub">Two pictures, a few quiet lies.</p>
+    </div>
+    <div class="hud-spacer"></div>
+    <div class="stat">
+      <div class="value" id="score">0</div>
+      <div class="label">Score</div>
+      <div id="combo"></div>
+    </div>
+    <div class="counter-box">
+      <div id="counter">8</div>
+      <div id="counter-label">differences left</div>
+    </div>
+    <div class="stat">
+      <div class="value" id="time">2:30</div>
+      <div class="label">Time</div>
+      <div id="hint-count" title="Hints left">💡💡💡</div>
+    </div>
+  </header>
+
+  <div class="time-wrap">
+    <div class="time-track"><div id="time-bar"></div></div>
+  </div>
+
+  <div class="stage-wrap">
+    <canvas id="stage" width="1152" height="420"></canvas>
+    <div id="toast"></div>
+  </div>
+
+  <footer>
+    <button id="hint-btn">💡 Hint <small>(H)</small></button>
+    <button id="pause-btn">⏸ Pause <small>(P)</small></button>
+    <button id="restart-btn">↻ Restart <small>(R)</small></button>
+    <button id="help-btn">? Help</button>
+    <button id="mute-btn" title="Toggle sound (M)">🔊</button>
+    <nav id="levels" aria-label="Scenes"></nav>
+  </footer>
+
+  <div id="overlay"><div id="overlay-card"></div></div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
